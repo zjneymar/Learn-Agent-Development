@@ -1,0 +1,45 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Ruff cache
+.ruff_cache/
+*.ruff_cache/
+
+# IDE
+.idea/
+*.swp
+*.swo
+*~
+
+# Editor config (personal preferences)
+.editorconfig
+
+# VSCode (personal workspace settings; keep shared ones if needed)
+.vscode/settings.json
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment / secrets
+.env
+.env.local
+*.key
+*.secret
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+
+# Temporary / scratch
+22.txt

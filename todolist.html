@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Learning Todo List — 暂存区</title>
+<style>
+  :root {
+    --bg: #f8f9fb;
+    --card: #fff;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #6366f1;
+    --accent-light: #eef2ff;
+    --done: #10b981;
+    --done-bg: #ecfdf5;
+    --stage-bg: #f1f5f9;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── header ── */
+  .header {
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: var(--shadow);
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .header h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .header-stats {
+    display: flex;
+    gap: 20px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .header-stats span { font-weight: 600; color: var(--text); }
+
+  /* ── layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 28px;
+    max-width: 1300px;
+    margin: 28px auto;
+    padding: 0 24px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* ── main list ── */
+  .main-list h2 {
+    font-size: 17px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .stage {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 14px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .stage-header {
+    padding: 14px 18px;
+    background: var(--stage-bg);
+    font-weight: 650;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    user-select: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .stage-header .arrow { transition: transform .2s; font-size: 12px; color: var(--muted); }
+  .stage-header.collapsed .arrow { transform: rotate(-90deg); }
+
+  .stage-body { padding: 6px 0; }
+  .stage-header.collapsed + .stage-body { display: none; }
+
+  .todo-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 18px;
+    cursor: pointer;
+    transition: background .15s;
+    border-left: 3px solid transparent;
+  }
+  .todo-item:hover { background: #fafbfc; }
+  .todo-item.done {
+    background: var(--done-bg);
+    border-left-color: var(--done);
+  }
+  .todo-item.done .todo-text { text-decoration: line-through; color: var(--muted); }
+  .todo-item.done .todo-label { opacity: .45; }
+
+  .todo-check {
+    margin-top: 1px;
+    flex-shrink: 0;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 2px solid #d1d5db;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .2s;
+  }
+  .todo-item.done .todo-check {
+    background: var(--done);
+    border-color: var(--done);
+    color: #fff;
+    font-size: 12px;
+  }
+  .todo-check::after { content: ""; }
+  .todo-item.done .todo-check::after { content: "✓"; }
+
+  .todo-content { flex: 1; }
+  .todo-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: .3px;
+    margin-bottom: 2px;
+  }
+  .todo-text { font-size: 14px; color: var(--text); }
+
+  .todo-meta {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+  }
+  .todo-rec {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .todo-rec a { color: var(--accent); text-decoration: none; }
+  .todo-rec a:hover { text-decoration: underline; }
+
+  /* ── staging panel ── */
+  .staging-panel {
+    position: sticky;
+    top: 90px;
+    align-self: start;
+  }
+
+  .staging-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .staging-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--accent-light);
+  }
+  .staging-head h3 {
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .staging-head h3 .badge {
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+  .staging-body {
+    padding: 10px 0;
+    max-height: calc(100vh - 280px);
+    overflow-y: auto;
+  }
+
+  .staged-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-bottom: 1px solid #f3f4f6;
+    animation: slideIn .25s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes slideOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(20px); }
+  }
+  .staged-item.removing { animation: slideOut .2s ease; }
+
+  .staged-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--done);
+    flex-shrink: 0;
+  }
+  .staged-text {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .staged-undo {
+    flex-shrink: 0;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: #9ca3af;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .15s;
+  }
+  .staged-undo:hover { background: #fee2e2; color: #ef4444; }
+
+  .staging-empty {
+    padding: 40px 18px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .staging-empty .icon { font-size: 32px; margin-bottom: 8px; opacity: .5; }
+
+  .staging-actions {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+  }
+  .btn {
+    flex: 1;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all .15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .btn:hover { background: #f9fafb; }
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn.primary:hover { background: #4f46e5; }
+  .btn.danger { color: #ef4444; }
+  .btn.danger:hover { background: #fee2e2; border-color: #fecaca; }
+
+  /* ── toast ── */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1f2937;
+    color: #fff;
+    padding: 10px 24px;
+    border-radius: 20px;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity .3s;
+    pointer-events: none;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span class="dot"></span>Agent 学习路线图</h1>
+  <div class="header-stats">
+    总计 <span id="totalCount">0</span> 项 ·
+    已完成 <span id="doneCount">0</span> 项 ·
+    暂存 <span id="stagedCount">0</span> 项
+  </div>
+</div>
+
+<div class="layout">
+  <!-- main todo list -->
+  <div class="main-list" id="mainList"></div>
+
+  <!-- staging panel -->
+  <aside class="staging-panel">
+    <div class="staging-card">
+      <div class="staging-head">
+        <h3>📋 暂存区 <span class="badge" id="stagedBadge">0</span></h3>
+      </div>
+      <div class="staging-body" id="stagingList">
+        <div class="staging-empty">
+          <div class="icon">📭</div>
+          <div>还没有暂存项</div>
+          <div style="font-size:12px;margin-top:4px">勾选左侧任务即可暂存</div>
+        </div>
+      </div>
+      <div class="staging-actions">
+        <button class="btn" id="btnExpandAll">📂 展开全部</button>
+        <button class="btn" id="btnCollapseAll">📁 折叠全部</button>
+        <button class="btn danger" id="btnClearStaged">🗑 清空暂存</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── data: parsed from README ──
+const stages = [
+  {
+    id: "stage0",
+    title: "Stage 0: Understand What An Agent Is",
+    items: [
+      "区分 chatbot、workflow、agent、multi-agent。",
+      "理解 agent 的基本循环：observe -> think -> act -> observe。",
+      "明白什么时候不该用 agent：任务可预测、流程稳定、普通脚本能解决时，agent 反而增加不确定性。",
+      "读完 Anthropic: Building effective agents。",
+      "读完 OpenAI: A practical guide to building agents。",
+    ],
+    recs: [
+      {label:"Anthropic",url:"https://www.anthropic.com/engineering/building-effective-agents"},
+      {label:"OpenAI Guide",url:"https://openai.com/business/guides-and-resources/a-practical-guide-to-building-ai-agents/"},
+    ]
+  },
+  {
+    id: "stage1",
+    title: "Stage 1: Build A Minimal Agent Loop",
+    items: [
+      "会用一个 LLM API 完成普通对话。",
+      "会让模型输出结构化 JSON。",
+      "会定义一个工具函数，例如 search、calculator、read_file。",
+      "会解析模型的 tool call / function call。",
+      "会执行工具，并把工具结果喂回模型。",
+      "会给 agent loop 加最大步数、超时和错误处理。",
+    ],
+    recs: [
+      {label:"OpenAI FC",url:"https://platform.openai.com/docs/guides/function-calling"},
+      {label:"Gemini FC",url:"https://ai.google.dev/gemini-api/docs/function-calling"},
+      {label:"Claude Tool Use",url:"https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/overview"},
+    ]
+  },
+  {
+    id: "stage2",
+    title: "Stage 2: Learn Tool Use, RAG, And Memory",
+    items: [
+      "会做检索增强生成：chunk、embed、retrieve、answer with citations。",
+      "会把搜索、数据库、文件、浏览器、代码执行接成工具。",
+      "会区分短期上下文、会话记忆、长期记忆。",
+      "会处理工具失败、空结果、重复调用、幻觉引用。",
+      "会让 agent 在回答里给出来源或证据。",
+    ],
+    recs: [
+      {label:"LlamaIndex",url:"https://docs.llamaindex.ai/en/stable/use_cases/agents/"},
+      {label:"LangChain",url:"https://docs.langchain.com/"},
+      {label:"Gemini Code Exec",url:"https://ai.google.dev/gemini-api/docs/code-execution"},
+      {label:"MCP",url:"https://modelcontextprotocol.io/"},
+    ]
+  },
+  {
+    id: "stage3",
+    title: "Stage 3: Study One Modern Agent Harness",
+    items: [
+      "读懂一个 agent harness 的目录结构。",
+      "找出它的 agent loop、tool registry、permission gate、session store、context compaction。",
+      "跑通它的最小示例，并加一个你自己的工具。",
+      "观察一次完整 trace，解释每一步为什么发生。",
+      "把同一个任务分别用「裸 agent loop」和「harness」实现，对比差异。",
+    ],
+  },
+  {
+    id: "stage4",
+    title: "Stage 4: Multi-Agent Is Coordination, Not Magic",
+    items: [
+      "理解 planner / executor / reviewer / critic / router 等常见角色。",
+      "学会用 supervisor 或 graph 管理多 agent，而不是让 agent 随便聊天。",
+      "会定义每个 agent 的职责边界、输入输出 schema、停止条件。",
+      "会处理循环、争论、任务漂移、上下文膨胀。",
+      "会判断什么时候单 agent 更好。",
+    ],
+    recs: [
+      {label:"Claude Subagents",url:"https://code.claude.com/docs/en/sub-agents"},
+      {label:"Claude Hooks",url:"https://code.claude.com/docs/en/hooks"},
+      {label:"Google ADK",url:"https://google.github.io/adk-docs/"},
+      {label:"A2A Protocol",url:"https://google-a2a.github.io/A2A/specification/"},
+      {label:"ACP",url:"https://agentclientprotocol.com/"},
+    ]
+  },
+  {
+    id: "stage5",
+    title: "Stage 5: Learn Skills, Protocols, And Capability Packaging",
+    items: [
+      "理解 Skill 和 Tool 的区别：tool 是可调用接口，skill 是可复用流程知识。",
+      "理解 Skill 和 Prompt 的区别：prompt 通常是一次性指令，skill 是可发现、可版本化、可分发的能力包。",
+      "理解 Skill 和 MCP 的区别：MCP 接入外部工具/数据源，skill 告诉 agent 如何完成一类任务。",
+      "阅读 Claude Code Skills 的文件结构和触发机制。",
+      "阅读 OpenClaw Skills 的加载、作用域和安全边界。",
+      "写一个最小 SKILL.md，包含 name、description、何时使用、步骤、验收标准。",
+      "给 skill 加一个脚本或模板文件，并说明 agent 什么时候才需要加载它。",
+      "给 skill 写一个 smoke test，验证它是否真的提升任务成功率。",
+    ],
+    recs: [
+      {label:"CC Skills",url:"https://code.claude.com/docs/en/skills"},
+      {label:"Agent Skills",url:"https://docs.claude.com/en/docs/agents-and-tools/agent-skills"},
+      {label:"SDK Skills",url:"https://code.claude.com/docs/en/agent-sdk/skills"},
+      {label:"OpenClaw Skills",url:"https://github.com/openclaw/openclaw/blob/main/docs/tools/skills.md"},
+      {label:"MCP",url:"https://modelcontextprotocol.io/"},
+    ]
+  },
+  {
+    id: "stage6",
+    title: "Stage 6: Browser And Computer-Use Agents",
+    items: [
+      "理解 browser agent 和普通 API tool 的区别。",
+      "会用 Playwright 或 browser-use 做网页观察和点击。",
+      "会给浏览器操作加安全限制：不登录敏感账号、不越权、不绕过平台规则。",
+      "会处理页面变化、弹窗、加载失败、元素定位失败。",
+      "会记录截图、DOM、动作日志，方便复盘。",
+    ],
+    recs: [
+      {label:"Computer Use",url:"https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/computer-use-tool"},
+      {label:"browser-use",url:"https://github.com/browser-use/browser-use"},
+      {label:"WebArena",url:"https://arxiv.org/abs/2307.13854"},
+      {label:"VisualWebArena",url:"https://arxiv.org/abs/2401.13649"},
+    ]
+  },
+  {
+    id: "stage7",
+    title: "Stage 7: Evaluation, Observability, And Safety",
+    items: [
+      "为 agent 准备固定测试集，而不是只看 demo。",
+      "记录成功率、失败原因、工具调用次数、成本、延迟。",
+      "会看 trace，知道失败发生在 prompt、工具、检索、模型还是状态管理。",
+      "给危险工具加人工确认，例如发邮件、删文件、付款、发布内容。",
+      "了解 prompt injection、data exfiltration、tool abuse 等风险。",
+      "会用回归测试防止 prompt 或工具改动后能力退化。",
+    ],
+    recs: [
+      {label:"OpenAI Evals",url:"https://platform.openai.com/docs/guides/evals"},
+      {label:"Agent Platform",url:"https://openai.com/agent-platform/"},
+      {label:"LangSmith",url:"https://docs.smith.langchain.com/"},
+      {label:"AgentBench",url:"https://arxiv.org/abs/2308.03688"},
+      {label:"SWE-bench",url:"https://arxiv.org/abs/2310.06770"},
+    ]
+  },
+  {
+    id: "stage8",
+    title: "Stage 8: Ship A Real Agent",
+    items: [
+      "有明确用户、明确任务、明确成功标准。",
+      "有日志、trace、错误重试、超时、成本上限。",
+      "有权限边界和人工确认机制。",
+      "有部署方式：CLI、Web app、Slack bot、GitHub Action 或后台任务。",
+      "有 README：怎么运行、怎么配置 key、怎么扩展工具、有哪些限制。",
+    ],
+  },
+];
+
+// ── state ──
+const STORAGE_KEY = "agent-todolist-staged";
+let staged = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([...staged]));
+}
+
+function itemKey(stageId, idx) { return stageId + "::" + idx; }
+
+function isStaged(stageId, idx) { return staged.has(itemKey(stageId, idx)); }
+
+function toggle(stageId, idx) {
+  const key = itemKey(stageId, idx);
+  if (staged.has(key)) {
+    staged.delete(key);
+  } else {
+    staged.add(key);
+  }
+  save();
+  renderAll();
+}
+
+function clearAllStaged() {
+  if (staged.size === 0) return;
+  staged.clear();
+  save();
+  renderAll();
+  toast("暂存区已清空");
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+// ── render ──
+function renderAll() {
+  renderMainList();
+  renderStagingPanel();
+  updateStats();
+}
+
+function renderMainList() {
+  const container = document.getElementById("mainList");
+  let html = "";
+  stages.forEach((stage) => {
+    const doneCount = stage.items.filter((_, i) => isStaged(stage.id, i)).length;
+    html += `<div class="stage">`;
+    html += `<div class="stage-header" data-stage="${stage.id}" onclick="toggleCollapse('${stage.id}')">`;
+    html += `<span class="arrow">▼</span> ${stage.title}`;
+    html += `<span style="margin-left:auto;font-size:12px;color:var(--muted);font-weight:400">${doneCount}/${stage.items.length}</span>`;
+    html += `</div>`;
+    html += `<div class="stage-body" id="body-${stage.id}">`;
+    stage.items.forEach((text, idx) => {
+      const done = isStaged(stage.id, idx);
+      html += `<div class="todo-item${done ? " done" : ""}" onclick="toggle('${stage.id}',${idx})">`;
+      html += `<div class="todo-check"></div>`;
+      html += `<div class="todo-content">`;
+      html += `<div class="todo-label">Stage ${stage.id.replace("stage","")} · 任务 ${idx + 1}</div>`;
+      html += `<div class="todo-text">${text}</div>`;
+      if (stage.recs && idx === 0) {
+        html += `<div class="todo-meta">`;
+        stage.recs.forEach(r => {
+          html += `<span class="todo-rec">📖 <a href="${r.url}" target="_blank" onclick="event.stopPropagation()">${r.label}</a></span>`;
+        });
+        html += `</div>`;
+      }
+      html += `</div></div>`;
+    });
+    html += `</div></div>`;
+  });
+  container.innerHTML = html;
+
+  // restore collapse state
+  document.querySelectorAll(".stage-header").forEach(h => {
+    const id = h.dataset.stage;
+    if (collapsed.has(id)) h.classList.add("collapsed");
+  });
+}
+
+function renderStagingPanel() {
+  const container = document.getElementById("stagingList");
+  const badge = document.getElementById("stagedBadge");
+  badge.textContent = staged.size;
+
+  if (staged.size === 0) {
+    container.innerHTML = `<div class="staging-empty">
+      <div class="icon">📭</div><div>还没有暂存项</div>
+      <div style="font-size:12px;margin-top:4px">勾选左侧任务即可暂存</div>
+    </div>`;
+    return;
+  }
+
+  let html = "";
+  const entries = [];
+  stages.forEach((stage) => {
+    stage.items.forEach((text, idx) => {
+      if (isStaged(stage.id, idx)) {
+        entries.push({ stage, idx, text, key: itemKey(stage.id, idx) });
+      }
+    });
+  });
+
+  entries.forEach(e => {
+    html += `<div class="staged-item" id="staged-${e.key.replace(/:/g,"-")}">`;
+    html += `<div class="staged-dot"></div>`;
+    html += `<span class="staged-text">${e.text}</span>`;
+    html += `<button class="staged-undo" onclick="toggle('${e.stage.id}',${e.idx})" title="取消暂存">✕</button>`;
+    html += `</div>`;
+  });
+
+  container.innerHTML = html;
+}
+
+function updateStats() {
+  const total = stages.reduce((s, st) => s + st.items.length, 0);
+  const done = staged.size;
+  document.getElementById("totalCount").textContent = total;
+  document.getElementById("doneCount").textContent = done;
+  document.getElementById("stagedCount").textContent = done;
+}
+
+// ── collapse ──
+const collapsed = new Set();
+function toggleCollapse(stageId) {
+  if (collapsed.has(stageId)) {
+    collapsed.delete(stageId);
+  } else {
+    collapsed.add(stageId);
+  }
+  const h = document.querySelector(`.stage-header[data-stage="${stageId}"]`);
+  if (h) h.classList.toggle("collapsed", collapsed.has(stageId));
+}
+
+document.getElementById("btnExpandAll").onclick = () => {
+  collapsed.clear();
+  document.querySelectorAll(".stage-header").forEach(h => h.classList.remove("collapsed"));
+};
+document.getElementById("btnCollapseAll").onclick = () => {
+  stages.forEach(s => collapsed.add(s.id));
+  document.querySelectorAll(".stage-header").forEach(h => h.classList.add("collapsed"));
+};
+document.getElementById("btnClearStaged").onclick = () => {
+  if (staged.size === 0) return;
+  if (confirm(`确定要清空全部 ${staged.size} 个暂存项吗？`)) clearAllStaged();
+};
+
+// ── init ──
+renderAll();
+</script>
+</body>
+</html>
