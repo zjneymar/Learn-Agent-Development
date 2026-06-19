@@ -5,7 +5,7 @@ import time
 
 from openai import OpenAI
 
-BASE_DIR = os.getcwd()
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 client = OpenAI(
     api_key=os.environ.get("DEEPSEEK_API_KEY"),
@@ -28,8 +28,12 @@ def calculator(expression: str) -> str:
 
 
 def read_file(file_path: str) -> str:
-    # 安全地读取本地文本文件（仅限沙箱目录内)
-    abs_path = os.path.abspath(file_path)
+    # 安全地读取本地文本文件（仅限沙箱目录内）
+    # 相对路径基于 BASE_DIR 解析，而非 CWD
+    if not os.path.isabs(file_path):
+        abs_path = os.path.abspath(os.path.join(BASE_DIR, file_path))
+    else:
+        abs_path = os.path.abspath(file_path)
     if not abs_path.startswith(BASE_DIR):
         return f"错误：只能读取 {BASE_DIR} 目录下的文件，禁止读取 {abs_path}"
     try:

@@ -4,6 +4,9 @@
 venv/
 env/
 
+# E-books (keep locally, don't commit)
+*.epub
+
 # Python bytecode
 __pycache__/
 *.py[cod]
